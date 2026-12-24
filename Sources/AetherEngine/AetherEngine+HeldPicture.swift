@@ -6,11 +6,11 @@ extension AetherEngine {
 
     /// The longest a held picture stays up when the next item never reports a first frame. The
     /// rebuild has its own failure paths; this only keeps a frozen frame from outliving them.
-    static let heldPictureTimeoutSeconds: Double = 8
+    nonisolated static let heldPictureTimeoutSeconds: Double = 8
 
     /// The longest an audio switch waits for a reshaped Dolby Vision still before it rebuilds without
     /// one. The outgoing picture stays on screen, paused, for as long as the decode runs.
-    static let heldPictureDolbyVisionBudgetSeconds: Double = 3
+    nonisolated static let heldPictureDolbyVisionBudgetSeconds: Double = 3
 
     /// The reshaped still's size. The RPU reshaping runs per output pixel on the CPU and dominates the
     /// cost (measured on an M1 Pro, Profile 5 UHD: 1.53 s at 1920 wide, 0.40 s at 960, 0.11 s at 480,
@@ -19,18 +19,21 @@ extension AetherEngine {
     static let heldPictureReshapedSize = CGSize(width: 960, height: 540)
 
     /// The default of `heldPictureFrameWaitSeconds`.
-    static let defaultHeldPictureFrameWaitSeconds: Double = 0.5
+    nonisolated static let defaultHeldPictureFrameWaitSeconds: Double = 0.5
 
     /// How long the native read waits once a read has come back empty. Some apps' outputs vend no
     /// paused frame at all (Playova on macOS 26, the macOS CI runner), so every switch stood still
     /// for the full wait. Where a frame does arrive it takes about 85 ms (PR #1082), so a short probe
     /// still catches it.
-    static let heldPictureProbeAfterMissSeconds: Double = 0.15
+    nonisolated static let heldPictureProbeAfterMissSeconds: Double = 0.15
 
     /// The wait the native read runs with: the host's value, capped at the Dolby Vision budget so a
     /// huge value cannot freeze the switch (or overflow), and a negative or non-finite one read as
     /// "do not wait". After a miss it only probes, never longer than the host asked for.
-    static func heldPictureFrameWait(seconds: Double, afterMiss: Bool = false) -> Duration {
+    ///
+    /// Nonisolated because `NativeAVPlayerHost.captureDisplayedFrame` uses it in a default argument,
+    /// which Swift 6.3 type-checks outside the main actor.
+    nonisolated static func heldPictureFrameWait(seconds: Double, afterMiss: Bool = false) -> Duration {
         guard seconds.isFinite, seconds > 0 else { return .zero }
         var capped = min(seconds, heldPictureDolbyVisionBudgetSeconds)
         if afterMiss { capped = min(capped, heldPictureProbeAfterMissSeconds) }
