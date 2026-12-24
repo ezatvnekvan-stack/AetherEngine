@@ -272,15 +272,21 @@ struct PerFrameBenchmark {
         let result = time(name) {
             if let times = try? stage.process(frame) { steps.append(times) } else { failures += 1 }
         }
-        func median(_ key: KeyPath<FrameUpscaler.StageTimes, Double>) -> Double {
-            let sorted = steps.map { $0[keyPath: key] }.sorted()
-            return sorted.isEmpty ? 0 : sorted[sorted.count / 2] * 1000
+        // Pull the three medians out before building the note. A nested
+        // key-path helper tripped Swift 6.3's region isolation checks
+        // ("sending 'key' risks causing data races") in Xcode 26.6.
+        let mlSteps = steps.map(\.ml).sorted()
+        let edgeSteps = steps.map(\.edge).sorted()
+        let gpuSteps = steps.map(\.metalGPU).sorted()
+        func median(_ sorted: [Double]) -> Double {
+            sorted.isEmpty ? 0 : sorted[sorted.count / 2] * 1000
         }
         var note = Self.describe(stage.plan)
         if stage.plan.mlScale != nil {
-            note += String(format: "; ML median %.0f us; edge median %.0f us", median(\.ml), median(\.edge))
+            note += String(format: "; ML median %.0f us; edge median %.0f us",
+                           median(mlSteps), median(edgeSteps))
         }
-        note += String(format: "; GPU median %.0f us", median(\.metalGPU))
+        note += String(format: "; GPU median %.0f us", median(gpuSteps))
         if failures > 0 { note += "; \(failures) frames failed" }
         return PerFrameBenchmarkResult(
             name: result.name, iterations: result.iterations, minMicroseconds: result.minMicroseconds,

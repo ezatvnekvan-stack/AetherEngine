@@ -148,5 +148,11 @@ let package = Package(
             dependencies: ["AetherEngineSMB"],
             path: "Tests/AetherEngineSMBTests"
         ),
-    ]
+    ],
+    // Xcode 27's Swift 6.4 compiles this package in Swift 6 mode. Xcode 26.6
+    // (the Swift 6.3 toolchain on GitHub's macos-26 and macos-latest runners)
+    // is stricter about a few diagnostics in the benchmark code, so build the
+    // package in Swift 5 language mode there. Our fork only carries this for
+    // the sideload build; upstream keeps the default.
+    swiftLanguageModes: [.v5]
 )
